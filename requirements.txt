@@ -1,0 +1,1 @@
+flet, ollama, ddgs, pypdf
