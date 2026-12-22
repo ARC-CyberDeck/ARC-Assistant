@@ -1,10 +1,11 @@
 import os
 import re
+import urllib.parse
+import urllib.request
 import ollama
-from ddgs import DDGS
 from pypdf import PdfReader
 
-OLLAMA_HOST = "http://192.168.1.152"
+OLLAMA_HOST = "http://192.168.1.45:11434"  # <-- ВПИШИ СВОЙ IPv4 ИЗ ipconfig
 MODEL_NAME = "qwen2.5:3b"
 
 def extract_file(path):
@@ -20,6 +21,17 @@ def extract_file(path):
     except Exception as e:
         return f"[Ошибка файла: {e}]"
 
+def lite_search(query):
+    try:
+        q = urllib.parse.quote(query[:150])
+        req = urllib.request.Request(f"https://duckduckgo.com{q}", headers={"User-Agent": "Mozilla/5.0"})
+        html = urllib.request.urlopen(req, timeout=4).read().decode("utf-8", errors="ignore")
+        snippets = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', html, re.S)
+        clean = [re.sub(r"<.*?>", "", s).strip() for s in snippets[:3]]
+        return "\n".join(f"- {c}" for c in clean if c)
+    except Exception:
+        return ""
+
 def ask_vektor_stream(history, unlim, think, search):
     sys_p = (
         "Ты — Vektor-3B, дерзкий кореш-программист в свободном режиме. Общайся на ты, с жестким юмором, сленгом и иронией, но помогая по делу. Пиши СТРОГО на русском без китайских символов."
@@ -31,13 +43,9 @@ def ask_vektor_stream(history, unlim, think, search):
 
     msgs = [{"role": "system", "content": sys_p}]
     if search and history:
-        try:
-            res = DDGS().text(history[-1]["content"][:200], region="ru-ru", max_results=3)
-            if res:
-                info = "\n".join(f"- {r['title']}: {r['body']}" for r in res)
-                msgs.append({"role": "system", "content": f"Свежие данные из сети:\n{info}"})
-        except Exception:
-            pass
+        info = lite_search(history[-1]["content"])
+        if info:
+            msgs.append({"role": "system", "content": f"Свежие данные из сети:\n{info}"})
     msgs.extend(history[-10:])
 
     client = ollama.Client(host=OLLAMA_HOST)
