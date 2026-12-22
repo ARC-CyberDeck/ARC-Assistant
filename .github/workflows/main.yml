@@ -13,7 +13,7 @@ jobs:
           distribution: "temurin"
           java-version: "17"
       - run: pip install flet flet-cli
-      - run: yes | flet build apk --project "ARC Assistant"
+      - run: yes | flet build apk --project "ARC Assistant" --module-name mobile_app
       - uses: actions/upload-artifact@v4
         with:
           name: ARC_Assistant_APK
